@@ -4,6 +4,7 @@ import { getCustomer } from "@/lib/auth/customer";
 import { getCustomerOrder } from "@/lib/orders";
 import { settingsRepo } from "@/lib/products";
 import { buildOrderMessage, normalizeWhatsappNumber, whatsappUrl } from "@/lib/whatsapp";
+import { OrderProgress } from "@/components/OrderProgress";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ProductImage } from "@/components/ProductImage";
 import { formatPaise } from "@/lib/money";
@@ -38,7 +39,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       )}
       <section className="card mt-3 p-4 text-sm">
         <div className="flex items-center justify-between"><StatusBadge status={o.status} /><span className="text-xs text-muted">{new Date(o.createdAt).toLocaleString("en-IN")}</span></div>
-        <p className="mt-3 font-semibold">Delivering to</p>
+        <div className="mt-4"><OrderProgress status={o.status} /></div>
+        <p className="mt-4 font-semibold">Delivering to</p>
         <p>{o.customerName} · +91 {o.customerPhone}</p>
         <p className="text-muted">{o.house}, {o.street}{o.landmark ? ` (near ${o.landmark})` : ""}</p>
         {o.instructions && <p className="mt-1 text-muted">Note: {o.instructions}</p>}

@@ -9,7 +9,8 @@ import { rateLimit } from "@/lib/auth/ratelimit";
 import { addAddress, deleteAddress, getAddress, listAddresses, updateCustomerName, upsertCustomerByPhone } from "@/lib/customers";
 import { addressSchema, fieldErrors, phoneSchema, placeOrderSchema } from "@/lib/checkout";
 import { priceCart, type OrderIssue, type PreparedLine } from "@/lib/order";
-import { createOrder } from "@/lib/orders";
+import { createOrder, getCustomerOrder } from "@/lib/orders";
+import { buildOrderMessage, normalizeWhatsappNumber, whatsappUrl } from "@/lib/whatsapp";
 
 export type CustState = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | null;
 
@@ -36,7 +37,7 @@ export async function logoutCustomerAction() {
 }
 
 export type PlaceOrderResult =
-  | { ok: true; orderNumber: string }
+  | { ok: true; orderNumber: string; whatsappUrl: string | null }
   | { ok: false; error: string; fieldErrors?: Record<string, string>; issues?: OrderIssue[]; refreshed?: PreparedLine[]; needLogin?: boolean };
 
 export async function placeOrderAction(raw: unknown): Promise<PlaceOrderResult> {
@@ -77,7 +78,18 @@ export async function placeOrderAction(raw: unknown): Promise<PlaceOrderResult> 
       if (!existing.some((a) => a.house === house && a.street === street)) await addAddress(me.id, { label: input.address.label, house, street, landmark });
     }
     revalidatePath("/admin/orders"); revalidatePath("/admin");
-    return { ok: true, orderNumber };
+
+    // Build the WhatsApp message (customer, address, items, total) for the shop's number.
+    const saved = await getCustomerOrder(me.id, orderNumber);
+    const wa = normalizeWhatsappNumber(settings.whatsappNumber) ?? normalizeWhatsappNumber(process.env.DEFAULT_WHATSAPP_NUMBER);
+    const url = saved && wa
+      ? whatsappUrl(wa, buildOrderMessage({
+          storeName: settings.storeName, orderNumber,
+          customer: { name: saved.customerName, phone: saved.customerPhone, house: saved.house, street: saved.street, landmark: saved.landmark, instructions: saved.instructions },
+          lines: saved.items!, subtotalPaise: saved.subtotalPaise, deliveryPaise: saved.deliveryPaise, totalPaise: saved.totalPaise, symbol: settings.currencySymbol,
+        }))
+      : null;
+    return { ok: true, orderNumber, whatsappUrl: url };
   } catch (e) {
     console.error("placeOrder failed", e);
     return { ok: false, error: "We couldn't place your order. Please check your connection and try again." };

@@ -10,7 +10,7 @@ export default async function Home() {
     <Storefront
       categories={categories}
       products={products}
-      store={{ name: settings.storeName, area: settings.deliveryArea, phone: settings.contactPhone, symbol: settings.currencySymbol }}
+      store={{ name: settings.storeName, area: settings.deliveryArea, phone: settings.contactPhone, address: settings.address, symbol: settings.currencySymbol }}
       customer={me ? { name: me.name, phone: me.phone } : null}
     />
   );

@@ -19,12 +19,12 @@ export function ProductCard({ p, symbol, className = "" }: { p: PublicProduct; s
           <h3 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5">{p.name}</h3>
         </div>
       </Link>
-      <div className="mt-auto flex items-end justify-between gap-2 px-3 pb-3 pt-1">
-        <p className="leading-tight">
-          <span className="block text-base font-extrabold">{formatPaise(p.pricePaise, symbol)}</span>
+      <div className="mt-auto space-y-2 px-3 pb-3 pt-1">
+        <p className="flex flex-wrap items-baseline gap-x-2 leading-tight">
+          <span className="text-base font-extrabold">{formatPaise(p.pricePaise, symbol)}</span>
           {p.originalPricePaise && <span className="text-xs text-muted line-through">{formatPaise(p.originalPricePaise, symbol)}</span>}
         </p>
-        <div className="w-24 shrink-0"><AddControl p={p} /></div>
+        <AddControl p={p} />
       </div>
     </article>
   );

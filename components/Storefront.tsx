@@ -1,13 +1,13 @@
 "use client";
-import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useCart } from "./CartProvider";
 import { CartBar } from "./CartBar";
+import { HeroBanner } from "./HeroBanner";
 import { ProductCard } from "./ProductCard";
+import { StoreFooter } from "./StoreFooter";
 import { ShopHeader, type ShopCustomer } from "./ShopHeader";
 import type { PublicCategory, PublicProduct } from "@/lib/products/types";
 
-type Store = { name: string; area: string | null; phone: string | null; symbol: string };
+type Store = { name: string; area: string | null; phone: string | null; address: string | null; symbol: string };
 
 function CategoryTile({ c, active, onClick }: { c: PublicCategory; active: boolean; onClick: () => void }) {
   return (
@@ -21,7 +21,6 @@ function CategoryTile({ c, active, onClick }: { c: PublicCategory; active: boole
 }
 
 export function Storefront({ categories, products, store, customer }: { categories: PublicCategory[]; products: PublicProduct[]; store: Store; customer: ShopCustomer }) {
-  const { count } = useCart();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<number | null>(null);
   const filtering = q.trim() !== "" || cat !== null;
@@ -37,7 +36,7 @@ export function Storefront({ categories, products, store, customer }: { categori
   );
 
   return (
-    <div className={count > 0 ? "pb-28" : "pb-8"}>
+    <div className="flex min-h-dvh flex-col">
       <ShopHeader storeName={store.name} area={store.area} customer={customer}>
         <div className="relative mt-2">
           <input type="search" inputMode="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder='Search "rice", "milk"…' aria-label="Search products" className="input rounded-2xl bg-surface pr-10" />
@@ -45,7 +44,9 @@ export function Storefront({ categories, products, store, customer }: { categori
         </div>
       </ShopHeader>
 
-      <main className="mx-auto max-w-6xl px-3">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-3">
+        {!filtering && <HeroBanner storeName={store.name} area={store.area} />}
+        <div id="shop" className="scroll-mt-32" />
         {products.some((p) => p.isSample) && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Showing sample products and prices for testing. Real products are added from the admin dashboard.</p>}
 
         {categories.length > 0 && (
@@ -81,8 +82,8 @@ export function Storefront({ categories, products, store, customer }: { categori
             </section>
           ))
         )}
-        {store.phone && <p className="mt-8 text-center text-xs text-muted">Questions? Call <Link href={`tel:${store.phone}`} className="font-semibold">{store.phone}</Link></p>}
       </main>
+      <StoreFooter name={store.name} address={store.address} phone={store.phone} area={store.area} />
       <CartBar symbol={store.symbol} />
     </div>
   );

@@ -1,15 +1,39 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "../Logo";
 import { logoutAction } from "@/app/admin/actions";
 
-export type NavItem = { href: string; label: string; icon: string; badge?: number };
+export type NavItem = { href: string; label: string; badge?: number };
 
 export function AdminShell({ nav, user, children }: { nav: NavItem[]; user: { name: string; email: string; role: string }; children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
+
+  // On phones tables become stacked cards; each cell needs its column heading as a label.
+  useEffect(() => {
+    const label = () => {
+      document.querySelectorAll<HTMLTableElement>("table.tbl").forEach((t) => {
+        const heads = Array.from(t.querySelectorAll("thead th")).map((h) => (h.textContent ?? "").trim());
+        t.querySelectorAll("tbody tr").forEach((tr) => {
+          let col = 0;
+          Array.from(tr.children).forEach((td) => {
+            if (td.hasAttribute("colspan")) { col += Number(td.getAttribute("colspan")); return; }
+            const l = heads[col] ?? "";
+            if (td.getAttribute("data-label") !== l) td.setAttribute("data-label", l);
+            col++;
+          });
+        });
+      });
+    };
+    label();
+    const main = document.querySelector("main");
+    if (!main) return;
+    const mo = new MutationObserver(label);
+    mo.observe(main, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [path]);
   const active = (h: string) => (h === "/admin" ? path === "/admin" : path.startsWith(h));
   const current = nav.find((n) => active(n.href));
   return (
@@ -24,7 +48,7 @@ export function AdminShell({ nav, user, children }: { nav: NavItem[]; user: { na
           {nav.map((n) => (
             <Link key={n.href} href={n.href} onClick={() => setOpen(false)} aria-current={active(n.href) ? "page" : undefined}
               className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${active(n.href) ? "bg-brand text-white" : "text-ink hover:bg-brand-soft"}`}>
-              <span aria-hidden className="w-5 text-center">{n.icon}</span><span className="flex-1">{n.label}</span>
+              <span className="flex-1">{n.label}</span>
               {!!n.badge && <span className={`rounded-full px-2 text-xs font-bold ${active(n.href) ? "bg-white text-brand" : "bg-brand text-white"}`}>{n.badge}</span>}
             </Link>
           ))}

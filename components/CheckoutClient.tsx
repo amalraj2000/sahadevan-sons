@@ -46,7 +46,9 @@ export function CheckoutClient({ store, customer, addresses }: { store: Store; c
       const res = await placeOrderAction(payload);
       if (res.ok) {
         dispatch({ type: "clear" });
-        router.push(`/orders/${res.orderNumber}?new=1`);
+        // The order is saved; now hand the customer straight to WhatsApp with the order pre-filled.
+        if (res.whatsappUrl) window.location.href = res.whatsappUrl;
+        else router.push(`/orders/${res.orderNumber}?new=1`);
         return;
       }
       setBanner(res.error);
@@ -153,7 +155,8 @@ export function CheckoutClient({ store, customer, addresses }: { store: Store; c
                   {issues.length > 0 && <ul className="mt-1 list-disc pl-5">{issues.map((m) => <li key={m}>{m}</li>)}</ul>}
                 </div>
               )}
-              <button type="submit" className="btn btn-primary h-14 w-full text-base" disabled={busy}>{busy ? "Placing your order…" : `Place order · ${formatPaise(totals.totalPaise, store.symbol)}`}</button>
+              <button type="submit" className="btn btn-primary h-14 w-full text-base" disabled={busy}>{busy ? "Placing your order…" : `Place order on WhatsApp · ${formatPaise(totals.totalPaise, store.symbol)}`}</button>
+              <p className="text-center text-xs text-muted">Your order is saved, then WhatsApp opens with your order and address filled in. <strong>Press Send</strong> in WhatsApp so the shop receives it.</p>
               <Link href="/" className="btn btn-outline w-full">Continue Shopping</Link>
             </form>
           )}

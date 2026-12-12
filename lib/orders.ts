@@ -128,3 +128,18 @@ export async function orderStats() {
   ]);
   return { newOrders, today, customers, revenueTodayPaise: revenueToday };
 }
+
+/** Customer's orders with their items, loaded in two queries (no N+1). */
+export async function listCustomerOrdersWithItems(customerId: number): Promise<Order[]> {
+  const orders = await listCustomerOrders(customerId);
+  if (!orders.length) return orders;
+  const ids = orders.map((o) => o.id);
+  const r = await db().execute({ sql: `SELECT * FROM order_items WHERE order_id IN (${ids.map(() => "?").join(",")}) ORDER BY id`, args: ids });
+  const byOrder = new Map<number, OrderItem[]>();
+  for (const x of r.rows) {
+    const it: OrderItem = { id: Number(x.id), productId: x.product_id == null ? null : Number(x.product_id), name: String(x.name), unitLabel: String(x.unit_label), unitPricePaise: Number(x.unit_price_paise), quantity: Number(x.quantity), lineTotalPaise: Number(x.line_total_paise), imageUrl: x.image_url == null ? null : String(x.image_url) };
+    const k = Number(x.order_id);
+    byOrder.set(k, [...(byOrder.get(k) ?? []), it]);
+  }
+  return orders.map((o) => ({ ...o, items: byOrder.get(o.id) ?? [] }));
+}

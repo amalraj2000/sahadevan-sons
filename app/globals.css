@@ -46,3 +46,25 @@ body { background: var(--color-surface); color: var(--color-ink); font-family: v
 .pill-off { background: #f1f1f1; color: var(--color-muted); }
 .pill-bad { background: var(--color-brand-soft); color: var(--color-brand-dark); }
 .btn-sm { min-height: 2rem; padding: 0 .65rem; font-size: .75rem; border-radius: .5rem; }
+
+/* When the floating cart bar is showing, leave room under the footer so it never covers footer text. */
+body:has([data-cartbar]) footer { padding-bottom: 5rem; }
+
+/* Phones: tables become stacked cards so nothing scrolls sideways. */
+@media (max-width: 767px) {
+  .tbl-wrap { overflow: visible; background: transparent; border: 0; border-radius: 0; }
+  .tbl, .tbl thead, .tbl tbody, .tbl tfoot, .tbl tr, .tbl td { display: block; width: 100%; }
+  .tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tbl tbody tr { background: #fff; border: 1px solid var(--color-line); border-radius: 1rem; margin-bottom: .75rem; padding: .35rem .85rem; }
+  .tbl tbody tr:hover { background: #fff; }
+  .tbl td { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border: 0; padding: .45rem 0; text-align: right; min-width: 0; }
+  .tbl td + td { border-top: 1px solid #f3f3f3; }
+  .tbl td::before { content: attr(data-label); flex-shrink: 0; text-align: left; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-muted); }
+  .tbl td[data-label=""]::before, .tbl td:not([data-label])::before { content: none; }
+  .tbl td > div { min-width: 0; }
+  .tbl td[colspan] { display: block; text-align: left; }
+  .tbl tfoot tr { display: flex; justify-content: space-between; gap: 1rem; padding: .25rem .85rem; }
+  .tbl tfoot td { width: auto; padding: .25rem 0; }
+  .tbl tfoot td::before { content: none; }
+  .tbl .num { white-space: normal; }
+}
