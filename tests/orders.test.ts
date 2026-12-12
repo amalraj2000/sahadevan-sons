@@ -67,3 +67,20 @@ describe("customers & orders (real libSQL)", () => {
     expect((await getCustomerOrder(cid, n))?.items?.[0].unitPricePaise).toBe(35000);
   });
 });
+
+describe("pagination queries", () => {
+  it("pages products and customers with correct totals", async () => {
+    const cat = (await repo.listCategories())[0].id;
+    for (let i = 0; i < 25; i++) await repo.createProduct({ name: `Pg ${String(i).padStart(2, "0")}`, description: null, categoryId: cat, imageUrl: null, unitLabel: "", pricePaise: 100, originalPricePaise: null, stockQuantity: null, isAvailable: true, isActive: true, displayOrder: i });
+    const f = { q: "Pg " };
+    expect(await repo.countProducts(f)).toBe(25);
+    const p1 = await repo.listProducts({ ...f, limit: 10, offset: 0 });
+    const p3 = await repo.listProducts({ ...f, limit: 10, offset: 20 });
+    expect(p1.length).toBe(10); expect(p3.length).toBe(5);
+    expect(new Set([...p1, ...p3].map((p) => p.id)).size).toBe(15);
+    const { countCustomers, listCustomers } = await import("@/lib/customers");
+    for (let i = 0; i < 12; i++) await upsertCustomerByPhone(`70000000${String(i).padStart(2, "0")}`);
+    expect(await countCustomers("7000000")).toBe(12);
+    expect((await listCustomers("7000000", 10, 10)).length).toBe(2);
+  });
+});

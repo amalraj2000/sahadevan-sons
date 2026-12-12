@@ -23,7 +23,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const related = all.filter((x) => x.categoryId === p.categoryId && x.id !== p.id).slice(0, 10);
   return (
     <div className="flex min-h-dvh flex-col">
-      <ShopHeader storeName={settings.storeName} area={settings.deliveryArea} customer={me ? { name: me.name, phone: me.phone } : null} />
+      <ShopHeader storeName={settings.storeName} area={settings.deliveryArea} phone={settings.contactPhone} customer={me ? { name: me.name, phone: me.phone } : null} />
       <main className="mx-auto w-full max-w-4xl flex-1 px-3 py-3">
         <nav aria-label="Breadcrumb" className="mb-2 text-xs text-muted"><Link href="/" className="font-semibold text-brand">Home</Link> / {p.categoryName}</nav>
         <div className="grid gap-4 md:grid-cols-2">

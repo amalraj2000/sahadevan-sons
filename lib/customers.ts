@@ -39,14 +39,24 @@ export async function deleteAddress(customerId: number, id: number) {
   await db().execute({ sql: "DELETE FROM addresses WHERE id = ? AND customer_id = ?", args: [id, customerId] });
 }
 
-export async function listCustomers(q?: string): Promise<CustomerRow[]> {
+const customerWhere = (q?: string) => {
   const like = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : null;
+  return { where: like ? "WHERE c.phone LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\'" : "", args: like ? [like, like] : [] };
+};
+
+export async function countCustomers(q?: string): Promise<number> {
+  const { where, args } = customerWhere(q);
+  return Number((await db().execute({ sql: `SELECT COUNT(*) n FROM customers c ${where}`, args })).rows[0].n);
+}
+
+export async function listCustomers(q?: string, limit = 500, offset = 0): Promise<CustomerRow[]> {
+  const { where, args } = customerWhere(q);
   const r = await db().execute({
     sql: `SELECT c.id, c.phone, c.name, c.created_at, c.last_login_at,
             (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS order_count,
             (SELECT COALESCE(SUM(total_paise),0) FROM orders o WHERE o.customer_id = c.id AND o.status != 'cancelled') AS spent
-          FROM customers c ${like ? "WHERE c.phone LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\'" : ""} ORDER BY c.created_at DESC LIMIT 500`,
-    args: like ? [like, like] : [],
+          FROM customers c ${where} ORDER BY c.created_at DESC LIMIT ? OFFSET ?`,
+    args: [...args, limit, offset],
   });
   return r.rows.map((x) => ({ id: Number(x.id), phone: String(x.phone), name: String(x.name), createdAt: String(x.created_at), lastLoginAt: x.last_login_at == null ? null : String(x.last_login_at), orderCount: Number(x.order_count), totalSpentPaise: Number(x.spent) }));
 }

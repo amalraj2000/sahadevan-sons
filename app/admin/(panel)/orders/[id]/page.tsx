@@ -25,6 +25,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           <p><a className="font-semibold text-brand" href={`tel:${o.customerPhone}`}>{o.customerPhone}</a> · <a className="text-ok font-semibold" target="_blank" rel="noopener noreferrer" href={`https://wa.me/91${o.customerPhone}`}>WhatsApp</a></p>
           <p className="text-muted">{o.house}, {o.street}{o.landmark ? ` (near ${o.landmark})` : ""}</p>
           {o.instructions && <p className="text-muted">Note: {o.instructions}</p>}
+          <p className="text-muted">Payment: <strong className="text-ink">Cash on Delivery</strong></p>
           <p className="text-xs text-muted">Placed {new Date(o.createdAt).toLocaleString("en-IN")} · Updated {new Date(o.updatedAt).toLocaleString("en-IN")}</p>
           {o.customerId && <Link className="text-xs font-semibold text-brand" href={`/admin/orders?customer=${o.customerId}`}>All orders by this customer</Link>}
         </section>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IconLink } from "@/components/admin/Icons";
 import { requireAdminPage } from "@/lib/auth/session";
 import { listOrders, ORDER_STATUSES, STATUS_LABEL } from "@/lib/orders";
 import { settingsRepo } from "@/lib/products";
@@ -18,7 +18,7 @@ export default async function OrdersAdmin({ searchParams }: { searchParams: Prom
         <button className="btn btn-outline">Filter</button>
       </form>
       <div className="tbl-wrap"><table className="tbl">
-        <thead><tr><th>Order</th><th>Customer</th><th>Phone</th><th className="num">Items</th><th className="num">Total</th><th>Status</th><th>Placed</th><th></th></tr></thead>
+        <thead><tr><th>Order</th><th>Customer</th><th>Phone</th><th className="num">Items</th><th className="num">Total</th><th>Status</th><th>Placed</th><th>Actions</th></tr></thead>
         <tbody>
           {orders.length === 0 && <tr><td colSpan={8} className="text-center text-muted">No orders found.</td></tr>}
           {orders.map((o) => (
@@ -26,7 +26,7 @@ export default async function OrdersAdmin({ searchParams }: { searchParams: Prom
               <td className="font-semibold">{o.orderNumber}</td><td>{o.customerName}</td><td>{o.customerPhone}</td><td className="num">{o.itemCount}</td>
               <td className="num font-semibold">{formatPaise(o.totalPaise, s.currencySymbol)}</td><td><StatusBadge status={o.status} /></td>
               <td className="text-xs text-muted">{new Date(o.createdAt).toLocaleString("en-IN")}</td>
-              <td><Link href={`/admin/orders/${o.id}`} className="btn btn-outline btn-sm">View</Link></td>
+              <td><IconLink kind="view" href={`/admin/orders/${o.id}`} label={`View order ${o.orderNumber}`} /></td>
             </tr>
           ))}
         </tbody>

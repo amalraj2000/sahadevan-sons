@@ -44,6 +44,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <p>{o.customerName} · +91 {o.customerPhone}</p>
         <p className="text-muted">{o.house}, {o.street}{o.landmark ? ` (near ${o.landmark})` : ""}</p>
         {o.instructions && <p className="mt-1 text-muted">Note: {o.instructions}</p>}
+        <p className="mt-1 text-muted">Payment: <strong className="text-ink">Cash on Delivery</strong></p>
       </section>
       <ul className="card mt-3 divide-y divide-line">
         {o.items!.map((i) => (

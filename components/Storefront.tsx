@@ -37,7 +37,7 @@ export function Storefront({ categories, products, store, customer }: { categori
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <ShopHeader storeName={store.name} area={store.area} customer={customer}>
+      <ShopHeader storeName={store.name} area={store.area} phone={store.phone} customer={customer}>
         <div className="relative mt-2">
           <input type="search" inputMode="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder='Search "rice", "milk"…' aria-label="Search products" className="input rounded-2xl bg-surface pr-10" />
           {q && <button className="absolute right-1 top-1 h-9 w-9 text-xl text-muted" aria-label="Clear search" onClick={() => setQ("")}>×</button>}

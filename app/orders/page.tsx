@@ -73,7 +73,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 </div>
               </div>
               <div className="flex items-center justify-between border-t border-line p-3">
-                <p className="text-sm"><span className="text-muted">{o.itemCount} item(s) · </span><span className="font-extrabold">{formatPaise(o.totalPaise, sym)}</span>{o.deliveryPaise > 0 && <span className="text-xs text-muted"> (incl. {formatPaise(o.deliveryPaise, sym)} delivery)</span>}</p>
+                <p className="text-sm"><span className="text-muted">{o.itemCount} item(s) · </span><span className="font-extrabold">{formatPaise(o.totalPaise, sym)}</span>{o.deliveryPaise > 0 && <span className="text-xs text-muted"> (incl. {formatPaise(o.deliveryPaise, sym)} delivery)</span>}<span className="text-xs text-muted"> · Cash on delivery</span></p>
                 <Link href={`/orders/${o.orderNumber}`} className="btn btn-outline btn-sm">View details</Link>
               </div>
             </li>

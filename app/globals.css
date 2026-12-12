@@ -68,3 +68,19 @@ body:has([data-cartbar]) footer { padding-bottom: 5rem; }
   .tbl tfoot td::before { content: none; }
   .tbl .num { white-space: normal; }
 }
+
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: .6rem; border: 1px solid var(--color-line); background: #fff; color: var(--color-ink); cursor: pointer; }
+.icon-btn:hover { background: var(--color-surface); }
+.icon-btn-danger { color: var(--color-brand-dark); border-color: #f3b9bc; }
+.icon-btn-danger:hover { background: var(--color-brand-soft); }
+.icon-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Mobile cards: product/category photo sits at the top-right, name is the card title. */
+@media (max-width: 767px) {
+  .tbl tbody tr { position: relative; display: flex; flex-direction: column; }
+  .tbl td.cell-title { order: -1; }
+  .tbl td.cell-img { position: absolute; top: .6rem; right: .75rem; width: auto; padding: 0; border: 0; z-index: 1; }
+  .tbl td.cell-title { justify-content: flex-start; text-align: left; padding-right: 4rem; min-height: 3rem; font-size: 1rem; border-top: 0 !important; }
+  .tbl td.cell-title::before { content: none; }
+}
+@media (max-width: 767px) { .tbl td:empty { display: none; } }

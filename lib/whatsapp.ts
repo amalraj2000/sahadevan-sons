@@ -47,6 +47,7 @@ export function buildOrderMessage(opts: {
   } else {
     out.push(`Order Subtotal: ${formatPaise(opts.subtotalPaise, symbol)}`);
   }
+  out.push("Payment: Cash on Delivery");
   out.push("", "Please confirm product availability and delivery.");
   return out.join("\n");
 }

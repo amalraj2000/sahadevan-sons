@@ -2,11 +2,12 @@ import { requireAdminPage } from "@/lib/auth/session";
 import Link from "next/link";
 import { catalog } from "@/lib/products";
 import { formatPaise } from "@/lib/money";
-import { ProductRowActions } from "./RowActions";
+import { ProductRowActions, ProductStatusToggles } from "./RowActions";
 import { ProductImage } from "@/components/ProductImage";
+import { PAGE_SIZE, Pagination, parsePage } from "@/components/admin/Pagination";
 import type { ProductFilter } from "@/lib/products/types";
 
-export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; status?: string; saved?: string }> }) {
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; status?: string; saved?: string; page?: string }> }) {
   await requireAdminPage();
   const sp = await searchParams;
   const filter: ProductFilter = {
@@ -14,7 +15,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     categoryId: Number(sp.category) || undefined,
     status: (["active", "inactive", "out"].includes(sp.status ?? "") ? sp.status : "all") as ProductFilter["status"],
   };
-  const [products, categories] = await Promise.all([catalog.listProducts(filter), catalog.listCategories()]);
+  const total = await catalog.countProducts(filter);
+  const page = Math.min(parsePage(sp.page), Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  const [products, categories] = await Promise.all([catalog.listProducts({ ...filter, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }), catalog.listCategories()]);
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between"><h1 className="text-xl font-bold">Products</h1><Link href="/admin/products/new" className="btn btn-primary">+ Add</Link></div>
@@ -33,19 +36,20 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             const inStock = p.isAvailable && p.stockQuantity !== 0;
             return (
               <tr key={p.id}>
-                <td><ProductImage src={p.imageUrl} alt="" className="h-10 w-10 rounded-lg" /></td>
-                <td><Link href={`/admin/products/${p.id}/edit`} className="font-semibold hover:underline">{p.name}</Link><br /><span className="text-xs text-muted">{p.unitLabel}{p.isSample && " · SAMPLE"}</span></td>
+                <td className="cell-img"><ProductImage src={p.imageUrl} alt="" className="h-10 w-10 rounded-lg" /></td>
+                <td className="cell-title"><Link href={`/admin/products/${p.id}/edit`} className="font-semibold hover:underline">{p.name}</Link><br /><span className="text-xs text-muted">{p.unitLabel}{p.isSample && " · SAMPLE"}</span></td>
                 <td>{p.categoryName}</td>
                 <td className="num font-semibold">{formatPaise(p.pricePaise)}</td>
                 <td className="num">{p.stockQuantity ?? "—"}</td>
-                <td className="space-x-1"><span className={`pill ${p.isActive ? "pill-ok" : "pill-off"}`}>{p.isActive ? "Active" : "Inactive"}</span><span className={`pill ${inStock ? "pill-ok" : "pill-bad"}`}>{inStock ? "In stock" : "Out of stock"}</span></td>
+                <td><ProductStatusToggles id={p.id} name={p.name} isActive={p.isActive} inStock={inStock} isAvailable={p.isAvailable} /></td>
                 <td className="text-xs text-muted">{new Date(p.updatedAt).toLocaleString("en-IN")}<br />Created {new Date(p.createdAt).toLocaleDateString("en-IN")}</td>
-                <td><ProductRowActions id={p.id} name={p.name} isActive={p.isActive} isAvailable={p.isAvailable} /></td>
+                <td><ProductRowActions id={p.id} name={p.name} isActive={p.isActive} /></td>
               </tr>
             );
           })}
         </tbody>
       </table></div>
+      <Pagination page={page} total={total} basePath="/admin/products" params={{ q: sp.q, category: sp.category, status: sp.status }} />
     </div>
   );
 }

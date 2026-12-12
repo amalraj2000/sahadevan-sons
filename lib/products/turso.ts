@@ -83,7 +83,7 @@ export class TursoProductRepository implements CatalogRepository {
     return out;
   }
 
-  async listProducts(f: ProductFilter): Promise<Product[]> {
+  private productWhere(f: ProductFilter): { where: string; args: InValue[] } {
     const where: string[] = [];
     const args: InValue[] = [];
     if (f.q) { where.push(`(p.name LIKE ? ESCAPE '\\' OR p.unit_label LIKE ? ESCAPE '\\')`); const like = `%${f.q.replace(/[\\%_]/g, "\\$&")}%`; args.push(like, like); }
@@ -91,8 +91,22 @@ export class TursoProductRepository implements CatalogRepository {
     if (f.status === "active") where.push("p.is_active = 1");
     else if (f.status === "inactive") where.push("p.is_active = 0");
     else if (f.status === "out") where.push("(p.is_available = 0 OR p.stock_quantity = 0)");
-    const r = await db().execute({ sql: `${PRODUCT_SELECT} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY c.display_order, p.display_order, p.name COLLATE NOCASE LIMIT 500`, args });
+    return { where: where.length ? "WHERE " + where.join(" AND ") : "", args };
+  }
+
+  async listProducts(f: ProductFilter): Promise<Product[]> {
+    const { where, args } = this.productWhere(f);
+    const r = await db().execute({
+      sql: `${PRODUCT_SELECT} ${where} ORDER BY c.display_order, p.display_order, p.name COLLATE NOCASE LIMIT ? OFFSET ?`,
+      args: [...args, f.limit ?? 500, f.offset ?? 0],
+    });
     return r.rows.map(toProduct);
+  }
+
+  async countProducts(f: ProductFilter): Promise<number> {
+    const { where, args } = this.productWhere(f);
+    const r = await db().execute({ sql: `SELECT COUNT(*) n FROM products p JOIN categories c ON c.id = p.category_id ${where}`, args });
+    return Number(r.rows[0].n);
   }
 
   async getProduct(id: number) {

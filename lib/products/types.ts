@@ -72,7 +72,7 @@ export type CategoryInput = {
   isActive: boolean;
 };
 
-export type ProductFilter = { q?: string; categoryId?: number; status?: "active" | "inactive" | "out" | "all" };
+export type ProductFilter = { q?: string; categoryId?: number; status?: "active" | "inactive" | "out" | "all"; limit?: number; offset?: number };
 
 export type StoreSettings = {
   storeName: string;

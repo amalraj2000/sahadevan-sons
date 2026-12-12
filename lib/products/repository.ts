@@ -17,6 +17,7 @@ export interface CatalogRepository {
 
   // admin: products
   listProducts(filter: ProductFilter): Promise<Product[]>;
+  countProducts(filter: ProductFilter): Promise<number>;
   getProduct(id: number): Promise<Product | null>;
   createProduct(input: ProductInput): Promise<number>;
   updateProduct(id: number, input: ProductInput): Promise<boolean>;

@@ -57,7 +57,7 @@ export async function loginAction(_: FormState, f: FormData): Promise<FormState>
 
 export async function logoutAction() {
   await destroySession();
-  redirect("/admin/login");
+  redirect("/");
 }
 
 // ───────────── images ─────────────

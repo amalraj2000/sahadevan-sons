@@ -97,8 +97,8 @@ export function CheckoutClient({ store, customer, addresses }: { store: Store; c
             <div className="flex justify-between"><dt>Total items</dt><dd className="font-semibold">{totals.items}</dd></div>
             <div className="flex justify-between"><dt>Subtotal</dt><dd className="font-semibold">{formatPaise(totals.subtotalPaise, store.symbol)}</dd></div>
             {totals.deliveryPaise > 0 && <div className="flex justify-between"><dt>Delivery charge</dt><dd className="font-semibold">{formatPaise(totals.deliveryPaise, store.symbol)}</dd></div>}
-            <div className="flex justify-between border-t border-line pt-2 text-base"><dt className="font-bold">To pay</dt><dd className="font-extrabold text-brand-dark">{formatPaise(totals.totalPaise, store.symbol)}</dd></div>
-            <p className="text-xs text-muted">No online payment is needed on this website.</p>
+            <div className="flex justify-between border-t border-line pt-2 text-base"><dt className="font-bold">To pay on delivery</dt><dd className="font-extrabold text-brand-dark">{formatPaise(totals.totalPaise, store.symbol)}</dd></div>
+            <p className="text-xs text-muted">Payment: <strong>Cash on Delivery</strong> — pay when your order arrives.</p>
             {totals.belowMinimum && <p className="pt-1 text-xs font-medium text-brand-dark">Minimum order is {formatPaise(store.minimumOrderPaise!, store.symbol)} — add {formatPaise(totals.shortfallPaise, store.symbol)} more.</p>}
           </dl>
 

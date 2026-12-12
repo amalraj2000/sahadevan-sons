@@ -4,6 +4,8 @@ import { saveCategoryAction, toggleCategoryAction, deleteCategoryAction } from "
 import { Check, Field, Message, Submit } from "@/components/admin/ui";
 import { ImageField } from "@/components/admin/ImageField";
 import { ActionButton } from "@/components/admin/ConfirmButton";
+import { IconButton, IconLink } from "@/components/admin/Icons";
+import { ProductImage } from "@/components/ProductImage";
 import type { Category } from "@/lib/products/types";
 
 function CategoryForm({ cat, onDone }: { cat?: Category; onDone?: () => void }) {
@@ -56,7 +58,7 @@ function DeletePanel({ cat, others, onClose }: { cat: Category; others: Category
   );
 }
 
-export function CategoryManager({ categories }: { categories: Category[] }) {
+export function CategoryManager({ categories, allCategories }: { categories: Category[]; allCategories: Category[] }) {
   const [panel, setPanel] = useState<{ id: number; mode: "edit" | "delete" } | null>(null);
   return (
     <div className="space-y-3">
@@ -66,23 +68,23 @@ export function CategoryManager({ categories }: { categories: Category[] }) {
         <div className="mt-3"><CategoryForm /></div>
       </details>
       <div className="tbl-wrap"><table className="tbl">
-        <thead><tr><th className="num">Order</th><th>Name</th><th>Description</th><th className="num">Products</th><th>Status</th><th>Actions</th></tr></thead>
+        <thead><tr><th></th><th className="num">Order</th><th>Name</th><th>Description</th><th className="num">Products</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
-          {categories.length === 0 && <tr><td colSpan={6} className="text-center text-muted">No categories yet.</td></tr>}
+          {categories.length === 0 && <tr><td colSpan={7} className="text-center text-muted">No categories yet.</td></tr>}
           {categories.map((c) => (
             <Fragment key={c.id}>
               <tr>
-                <td className="num">{c.displayOrder}</td><td className="font-semibold">{c.name}</td><td className="max-w-64 truncate text-muted">{c.description}</td><td className="num">{c.productCount}</td>
-                <td><span className={`pill ${c.isActive ? "pill-ok" : "pill-off"}`}>{c.isActive ? "Active" : "Inactive"}</span></td>
+                <td className="cell-img"><ProductImage src={c.imageUrl} alt="" className="h-10 w-10 rounded-lg" /></td><td className="num">{c.displayOrder}</td><td className="cell-title font-semibold">{c.name}</td><td className="max-w-64 truncate text-muted">{c.description}</td><td className="num">{c.productCount}</td>
+                <td><ActionButton className={`pill cursor-pointer ${c.isActive ? "pill-ok" : "pill-off"}`} action={() => toggleCategoryAction(c.id, !c.isActive)}>{c.isActive ? "Active" : "Inactive"}</ActionButton></td>
                 <td><div className="flex flex-wrap gap-1">
-                  <ActionButton className="btn btn-outline btn-sm" action={() => toggleCategoryAction(c.id, !c.isActive)}>{c.isActive ? "Deactivate" : "Activate"}</ActionButton>
-                  <button className="btn btn-outline btn-sm" onClick={() => setPanel({ id: c.id, mode: "edit" })}>Edit</button>
-                  <button className="btn btn-danger btn-sm" onClick={() => setPanel({ id: c.id, mode: "delete" })}>Delete</button>
+                  <IconLink kind="view" href={`/admin/products?category=${c.id}`} label={`View products in ${c.name}`} />
+                  <IconButton kind="edit" label={`Edit ${c.name}`} onClick={() => setPanel({ id: c.id, mode: "edit" })} />
+                  <IconButton kind="delete" label={`Delete ${c.name}`} onClick={() => setPanel({ id: c.id, mode: "delete" })} />
                 </div></td>
               </tr>
               {panel?.id === c.id && (
-                <tr><td colSpan={6} className="bg-surface">
-                  {panel.mode === "edit" ? <CategoryForm cat={c} onDone={() => setPanel(null)} /> : <DeletePanel cat={c} others={categories.filter((o) => o.id !== c.id)} onClose={() => setPanel(null)} />}
+                <tr><td colSpan={7} className="bg-surface">
+                  {panel.mode === "edit" ? <CategoryForm cat={c} onDone={() => setPanel(null)} /> : <DeletePanel cat={c} others={allCategories.filter((o) => o.id !== c.id)} onClose={() => setPanel(null)} />}
                 </td></tr>
               )}
             </Fragment>
