@@ -33,3 +33,16 @@ body { background: var(--color-surface); color: var(--color-ink); font-family: v
 .skeleton { background: linear-gradient(90deg, #eee, #f6f6f6, #eee); background-size: 200% 100%; animation: sk 1.2s infinite; }
 @keyframes sk { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+.tbl-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--color-line); border-radius: 1rem; }
+.tbl { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.tbl th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--color-muted); background: #fafafa; padding: .6rem .75rem; white-space: nowrap; border-bottom: 1px solid var(--color-line); }
+.tbl td { padding: .6rem .75rem; border-bottom: 1px solid var(--color-line); vertical-align: middle; }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tbody tr:hover { background: #fcfcfc; }
+.tbl .num { text-align: right; white-space: nowrap; }
+.pill { display: inline-block; white-space: nowrap; border-radius: 999px; padding: .1rem .55rem; font-size: .72rem; font-weight: 600; }
+.pill-ok { background: #ecfdf3; color: var(--color-ok); }
+.pill-off { background: #f1f1f1; color: var(--color-muted); }
+.pill-bad { background: var(--color-brand-soft); color: var(--color-brand-dark); }
+.btn-sm { min-height: 2rem; padding: 0 .65rem; font-size: .75rem; border-radius: .5rem; }

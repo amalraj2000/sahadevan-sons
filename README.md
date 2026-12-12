@@ -1,7 +1,11 @@
 # Sahadevan & Sons — WhatsApp ordering app
 
-Mobile-first grocery ordering for a local supermarket. Customers browse → add quantities → enter delivery details → **Order on WhatsApp**.
-No payments, no customer accounts. Admins manage everything at `/admin`.
+Mobile-first, Instamart-style grocery ordering for a local supermarket.
+Customers browse categories/products → open a product page → add to cart → sign in with **just their mobile number** → pick/enter an address → **Place order**.
+Orders are stored in the database; the order page also offers an optional "send this order on WhatsApp" button. No online payments.
+Admins manage everything at `/admin` (left sidebar: Dashboard, Orders, Customers, Categories, Products, Settings, Admins — all list views are tables).
+
+> **Customer sign-in is phone-number only (no OTP).** Anyone who knows a number can sign in as that customer and see their saved addresses/orders. This was the requested trade-off for simplicity; to harden it, add an SMS/WhatsApp OTP step in `loginCustomerAction` (`app/customer-actions.ts`) before `createCustomerSession`.
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind 4 · Turso/libSQL (`@libsql/client`, plain SQL migrations) · jose (signed HTTP-only session cookie) · bcryptjs · zod · vitest.
 
@@ -43,7 +47,7 @@ For a throw-away local database use `TURSO_DATABASE_URL=file:local.db` (no token
 ## How it works
 - **Catalogue:** `/` reads active products/categories through `ProductService`-style repositories (`lib/products`). UI never imports Turso code. `lib/products/external.ts` holds the future external-API adapter interface and a tested `planSync()` (match by `external_product_id` only, respect `locked_fields` overrides, never overwrite images with blanks, report price changes, deactivate rather than delete missing items). No external calls are made today.
 - **Cart:** client state + `localStorage`; prices stored as integer paise; Indian number formatting.
-- **Order on WhatsApp:** the server action `prepareOrderAction` re-reads products from the DB, rejects unavailable/changed-price/over-stock items (updating the cart for the customer), applies the optional delivery charge/minimum from Settings, builds the message and returns a `wa.me` link. The client-sent total is never used. The cart is kept until the customer returns and explicitly confirms they pressed Send — the app never claims an order is confirmed. Orders are *not* stored in the database, so the dashboard shows no order stats.
+- **Place order:** the server action `placeOrderAction` (signed-in customers only) re-reads products from the DB, rejects unavailable/changed-price/over-stock items (updating the cart for the customer), applies the optional delivery charge/minimum from Settings, then stores the order and item price snapshots in `orders` / `order_items` (tracked stock is decremented; cancelling restores it). The client-sent total is never used. Customers can only read their own orders/addresses. Admins move orders through New → Confirmed → Packed → Out for delivery → Delivered, or Cancelled.
 - **Auth:** HS256 JWT in an HTTP-only, SameSite=Lax, Secure (prod) cookie. Every request re-loads the admin from the DB (deactivation/role changes/password changes take effect immediately via `session_version`). `proxy.ts` is only an optimistic redirect; every admin page and **every server action** re-checks permissions (`requireAdminPage` / `requireAdminAction`). Server Actions also get Next.js's built-in Origin check (CSRF).
 - **Roles:** `super_admin` (everything) and `admin` (products/categories; settings only if `can_edit_settings` is granted). The last active Super Admin cannot be deactivated or demoted (enforced atomically in SQL). Admin accounts are deactivated, not deleted.
 - **Rate limiting:** DB-backed fixed windows for login (per IP and per account), password checks and ordering.

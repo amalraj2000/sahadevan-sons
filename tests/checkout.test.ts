@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { customerSchema } from "@/lib/checkout";
+import { phoneSchema, addressSchema } from "@/lib/checkout";
 import { buildOrderMessage, normalizeWhatsappNumber, whatsappUrl } from "@/lib/whatsapp";
-import { prepareOrder } from "@/lib/order";
+import { priceCart } from "@/lib/order";
 import type { CatalogRepository } from "@/lib/products/repository";
 import type { StoreSettings } from "@/lib/products/types";
 
@@ -16,14 +16,14 @@ function repo(products: Record<number, { price: number; inStock?: boolean; max?:
 }
 
 describe("customer validation", () => {
-  it("accepts and normalises a valid customer", () => {
-    const r = customerSchema.safeParse(valid);
-    expect(r.success && r.data.phone).toBe("9876543210");
+  it("normalises valid phones", () => {
+    for (const p of ["98765 43210", "+91 98765-43210", "09876543210"]) expect(phoneSchema.parse(p)).toBe("9876543210");
   });
-  it("rejects bad phone and missing address", () => {
-    expect(customerSchema.safeParse({ ...valid, phone: "12345" }).success).toBe(false);
-    expect(customerSchema.safeParse({ ...valid, house: "" }).success).toBe(false);
-    expect(customerSchema.safeParse({ ...valid, name: "A" }).success).toBe(false);
+  it("rejects bad phones and missing address", () => {
+    expect(phoneSchema.safeParse("12345").success).toBe(false);
+    expect(phoneSchema.safeParse("5876543210").success).toBe(false);
+    expect(addressSchema.safeParse({ house: "", street: "Thondayad" }).success).toBe(false);
+    expect(addressSchema.safeParse({ house: "12A", street: "Thondayad" }).success).toBe(true);
   });
 });
 
@@ -34,7 +34,7 @@ describe("whatsapp", () => {
     expect(normalizeWhatsappNumber("abc")).toBeNull();
   });
   it("builds a readable, correctly encoded message", () => {
-    const c = customerSchema.parse(valid);
+    const c = { name: "Anu K", phone: "9876543210", house: "12A", street: "Thondayad", landmark: "", instructions: "" };
     const msg = buildOrderMessage({ storeName: "Sahadevan & Sons", customer: c, lines: [{ name: "Rice", unitLabel: "5 kg", unitPricePaise: 35000, quantity: 1 }, { name: "Milk", unitLabel: "1 litre", unitPricePaise: 6000, quantity: 2 }], subtotalPaise: 47000, totalPaise: 47000 });
     expect(msg).toContain("NEW ORDER - SAHADEVAN & SONS");
     expect(msg).toContain("1. Rice 5 kg x 1 = ₹350.00");
@@ -48,32 +48,31 @@ describe("whatsapp", () => {
   });
 });
 
-describe("prepareOrder (server-side revalidation)", () => {
+describe("priceCart (server-side revalidation)", () => {
   const item = (productId: number, quantity: number, expectedPricePaise: number) => ({ productId, quantity, expectedPricePaise });
   it("ignores client totals and uses DB prices", async () => {
-    const r = await prepareOrder({ customer: valid, items: [item(1, 2, 10000)] }, repo({ 1: { price: 10000 } }), settings);
+    const r = await priceCart([item(1, 2, 10000)], repo({ 1: { price: 10000 } }), settings);
     expect(r.ok && r.subtotalPaise).toBe(20000);
   });
   it("blocks empty orders", async () => {
-    expect((await prepareOrder({ customer: valid, items: [] }, repo({}), settings)).ok).toBe(false);
+    expect((await priceCart([], repo({}), settings)).ok).toBe(false);
   });
   it("flags changed prices and returns refreshed lines", async () => {
-    const r = await prepareOrder({ customer: valid, items: [item(1, 1, 5000)] }, repo({ 1: { price: 6000 } }), settings);
+    const r = await priceCart([item(1, 1, 5000)], repo({ 1: { price: 6000 } }), settings);
     expect(r.ok).toBe(false);
     if (!r.ok) { expect(r.issues?.[0].kind).toBe("price_changed"); expect(r.refreshed?.[0].unitPricePaise).toBe(6000); }
   });
   it("flags unavailable / unknown products", async () => {
-    const r = await prepareOrder({ customer: valid, items: [item(1, 1, 100), item(2, 1, 100)] }, repo({ 1: { price: 100, inStock: false } }), settings);
+    const r = await priceCart([item(1, 1, 100), item(2, 1, 100)], repo({ 1: { price: 100, inStock: false } }), settings);
     expect(!r.ok && r.issues?.map((i) => i.kind)).toEqual(["unavailable", "unavailable"]);
   });
   it("caps to stock", async () => {
-    const r = await prepareOrder({ customer: valid, items: [item(1, 5, 100)] }, repo({ 1: { price: 100, max: 2 } }), settings);
+    const r = await priceCart([item(1, 5, 100)], repo({ 1: { price: 100, max: 2 } }), settings);
     expect(!r.ok && r.issues?.[0].kind).toBe("quantity_reduced");
   });
-  it("enforces configured minimum and requires a WhatsApp number", async () => {
-    const r = await prepareOrder({ customer: valid, items: [item(1, 1, 100)] }, repo({ 1: { price: 100 } }), { ...settings, minimumOrderPaise: 50000 });
-    expect(r.ok).toBe(false);
-    const n = await prepareOrder({ customer: valid, items: [item(1, 1, 100)] }, repo({ 1: { price: 100 } }), { ...settings, whatsappNumber: null });
-    expect(n.ok).toBe(false);
+  it("enforces configured minimum and adds delivery charge", async () => {
+    expect((await priceCart([item(1, 1, 100)], repo({ 1: { price: 100 } }), { ...settings, minimumOrderPaise: 50000 })).ok).toBe(false);
+    const d = await priceCart([item(1, 1, 100)], repo({ 1: { price: 100 } }), { ...settings, deliveryChargePaise: 2000 });
+    expect(d.ok && d.totalPaise).toBe(2100);
   });
 });

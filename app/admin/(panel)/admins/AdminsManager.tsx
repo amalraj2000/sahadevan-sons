@@ -36,23 +36,24 @@ function Row({ a, me }: { a: AdminRow; me: boolean }) {
   const [err, setErr] = useState<string | null>(null);
   const [reset, setReset] = useState(false);
   const run = async (c: Parameters<typeof updateAdminAction>[1]) => { const r = await updateAdminAction(a.id, c); setErr(r.error ?? null); };
-  const b = "btn btn-outline min-h-9 px-3 text-xs";
+  const b = "btn btn-outline btn-sm";
   return (
-    <li className="card p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1"><p className="truncate font-semibold">{a.name}{me && " (you)"}</p><p className="truncate text-xs text-muted">{a.email}</p></div>
-        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">{a.role === "super_admin" ? "Super Admin" : "Admin"}</span>
-        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${a.isActive ? "bg-green-50 text-ok" : "bg-gray-100 text-muted"}`}>{a.isActive ? "Active" : "Inactive"}</span>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1">
-        <button className={b} onClick={() => run({ isActive: !a.isActive })}>{a.isActive ? "Deactivate" : "Activate"}</button>
-        <button className={b} onClick={() => run({ role: a.role === "admin" ? "super_admin" : "admin" })}>{a.role === "admin" ? "Make Super Admin" : "Make Admin"}</button>
-        {a.role === "admin" && <button className={b} onClick={() => run({ canEditSettings: !a.canEditSettings })}>{a.canEditSettings ? "Revoke settings access" : "Grant settings access"}</button>}
-        <button className={b} onClick={() => setReset(!reset)}>Reset password</button>
-      </div>
-      {reset && <Reset id={a.id} />}
-      {err && <p role="alert" className="mt-2 text-sm font-medium text-brand-dark">{err}</p>}
-    </li>
+    <>
+      <tr>
+        <td className="font-semibold">{a.name}{me && <span className="text-muted"> (you)</span>}</td><td>{a.email}</td>
+        <td><span className="pill pill-bad">{a.role === "super_admin" ? "Super Admin" : "Admin"}</span></td>
+        <td>{a.role === "super_admin" ? "Yes" : a.canEditSettings ? "Yes" : "No"}</td>
+        <td><span className={`pill ${a.isActive ? "pill-ok" : "pill-off"}`}>{a.isActive ? "Active" : "Inactive"}</span></td>
+        <td className="text-xs text-muted">{new Date(a.createdAt).toLocaleDateString("en-IN")}</td>
+        <td><div className="flex flex-wrap gap-1">
+          <button className={b} onClick={() => run({ isActive: !a.isActive })}>{a.isActive ? "Deactivate" : "Activate"}</button>
+          <button className={b} onClick={() => run({ role: a.role === "admin" ? "super_admin" : "admin" })}>{a.role === "admin" ? "Make Super Admin" : "Make Admin"}</button>
+          {a.role === "admin" && <button className={b} onClick={() => run({ canEditSettings: !a.canEditSettings })}>{a.canEditSettings ? "Revoke settings" : "Grant settings"}</button>}
+          <button className={b} onClick={() => setReset(!reset)}>Reset password</button>
+        </div></td>
+      </tr>
+      {(reset || err) && <tr><td colSpan={7} className="bg-surface">{reset && <Reset id={a.id} />}{err && <p role="alert" className="text-sm font-medium text-brand-dark">{err}</p>}</td></tr>}
+    </>
   );
 }
 
@@ -61,7 +62,10 @@ export function AdminsManager({ admins, meId }: { admins: AdminRow[]; meId: numb
     <div className="space-y-3">
       <h1 className="text-xl font-bold">Admin users</h1>
       <details className="card p-4"><summary className="cursor-pointer font-bold">+ Add admin</summary><div className="mt-3"><Create /></div></details>
-      <ul className="space-y-2">{admins.map((a) => <Row key={a.id} a={a} me={a.id === meId} />)}</ul>
+      <div className="tbl-wrap"><table className="tbl">
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Settings access</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+        <tbody>{admins.map((a) => <Row key={a.id} a={a} me={a.id === meId} />)}</tbody>
+      </table></div>
     </div>
   );
 }

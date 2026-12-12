@@ -62,6 +62,13 @@ export class TursoProductRepository implements CatalogRepository {
     return r.rows.map((x) => toPublic(toProduct(x)));
   }
 
+  async getPublicProduct(id: number) {
+    const r = await db().execute({ sql: `${PRODUCT_SELECT} WHERE p.id = ? AND p.is_active = 1 AND c.is_active = 1`, args: [id] });
+    if (!r.rows[0]) return null;
+    const p = toProduct(r.rows[0]);
+    return { ...toPublic(p), categoryName: p.categoryName ?? "" };
+  }
+
   async getOrderableProducts(ids: number[]) {
     const out = new Map<number, PublicProduct & { name: string }>();
     if (!ids.length) return out;

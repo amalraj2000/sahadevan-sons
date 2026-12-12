@@ -11,6 +11,7 @@ import { createAdmin, setAdminPassword, updateAdminAccess } from "@/lib/admins";
 import { parseRupeesToPaise } from "@/lib/money";
 import { safeImageUrl } from "@/lib/safe";
 import { normalizeWhatsappNumber } from "@/lib/whatsapp";
+import { ORDER_STATUSES, updateOrderStatus, type OrderStatus } from "@/lib/orders";
 
 export type FormState = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | null;
 
@@ -303,4 +304,19 @@ export async function resetAdminPasswordAction(_: FormState, f: FormData): Promi
     revalidatePath("/admin/admins");
     return { ok: "Password reset. That admin is signed out everywhere and must use the new password." };
   });
+}
+
+// ───────────── orders ─────────────
+export async function updateOrderStatusAction(id: number, status: string): Promise<{ error?: string }> {
+  try {
+    await requireAdminAction("orders:manage");
+    if (!(ORDER_STATUSES as readonly string[]).includes(status)) return { error: "Invalid status." };
+    const r = await updateOrderStatus(id, status as OrderStatus);
+    revalidatePath("/admin/orders"); revalidatePath(`/admin/orders/${id}`); revalidatePath("/admin");
+    if (r === "locked") return { error: "A cancelled order can't be reopened." };
+    if (r === "not_found") return { error: "Order not found." };
+    return {};
+  } catch (e) {
+    return { error: e instanceof ForbiddenError ? e.message : "Could not update. Please try again." };
+  }
 }

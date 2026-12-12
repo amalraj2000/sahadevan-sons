@@ -11,6 +11,7 @@ export interface CatalogRepository {
   // public
   listPublicCategories(): Promise<PublicCategory[]>;
   listPublicProducts(): Promise<PublicProduct[]>;
+  getPublicProduct(id: number): Promise<(PublicProduct & { categoryName: string }) | null>;
   /** Active products (in active categories) by id, for server-side order validation. */
   getOrderableProducts(ids: number[]): Promise<Map<number, PublicProduct & { name: string }>>;
 

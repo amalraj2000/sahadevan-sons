@@ -1,88 +1,63 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { useCart } from "./CartProvider";
+import { CustomerLoginForm } from "./LoginForm";
 import { ProductImage } from "./ProductImage";
 import { computeTotals, lineTotal } from "@/lib/cart";
-import { customerSchema, fieldErrors } from "@/lib/checkout";
+import { placeOrderSchema, fieldErrors } from "@/lib/checkout";
 import { formatPaise } from "@/lib/money";
-import { prepareOrderAction } from "@/app/checkout/actions";
+import { placeOrderAction } from "@/app/customer-actions";
+import type { Address } from "@/lib/customers";
 
-type Store = { name: string; symbol: string; deliveryChargePaise: number | null; minimumOrderPaise: number | null; deliveryInstructions: string | null; phone: string | null };
-const EMPTY = { name: "", phone: "", house: "", street: "", landmark: "", instructions: "" };
-const DETAILS_KEY = "sahadevan.details.v1";
-const PENDING_KEY = "sahadevan.pending.v1";
-type Pending = { url: string; total: number; items: number; at: number };
+type Store = { name: string; symbol: string; deliveryChargePaise: number | null; minimumOrderPaise: number | null; deliveryInstructions: string | null };
 
-export function CheckoutClient({ store }: { store: Store }) {
+export function CheckoutClient({ store, customer, addresses }: { store: Store; customer: { name: string; phone: string } | null; addresses: Address[] }) {
+  const router = useRouter();
   const { lines, dispatch, ready } = useCart();
-  const [form, setForm] = useState(EMPTY);
+  const [name, setName] = useState(customer?.name ?? "");
+  const [addrId, setAddrId] = useState<number | "new">(addresses[0]?.id ?? "new");
+  const [addr, setAddr] = useState({ label: "Home" as "Home" | "Work" | "Other", house: "", street: "", landmark: "" });
+  const [instructions, setInstructions] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [issues, setIssues] = useState<string[]>([]);
-  const [pending, setPending] = useState<Pending | null>(null);
   const [busy, start] = useTransition();
 
-  useEffect(() => {
-    try {
-      const d = localStorage.getItem(DETAILS_KEY);
-      if (d) setForm({ ...EMPTY, ...JSON.parse(d) });
-      const p = localStorage.getItem(PENDING_KEY);
-      if (p) setPending(JSON.parse(p));
-    } catch { /* ignore corrupt storage */ }
-  }, []);
+  useEffect(() => { if (addresses.length && addrId === "new" && !addr.house) setAddrId(addresses[0].id); }, [addresses]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const totals = computeTotals(lines, { deliveryChargePaise: store.deliveryChargePaise, minimumOrderPaise: store.minimumOrderPaise });
-  const set = (k: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  function submit(e: React.FormEvent) {
+  function place(e: React.FormEvent) {
     e.preventDefault();
     setBanner(null); setIssues([]);
-    if (!lines.length) { setBanner("Your cart is empty. Add some items first."); return; }
-    const parsed = customerSchema.safeParse(form);
+    if (!lines.length) { setBanner("Your cart is empty."); return; }
+    const payload = {
+      name, instructions,
+      items: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, expectedPricePaise: l.unitPricePaise })),
+      ...(addrId === "new" ? { address: addr } : { addressId: addrId }),
+    };
+    const parsed = placeOrderSchema.safeParse(payload);
     if (!parsed.success) { setErrors(fieldErrors(parsed.error)); setBanner("Please fix the highlighted fields."); return; }
     setErrors({});
     if (totals.belowMinimum) { setBanner(`Minimum order is ${formatPaise(store.minimumOrderPaise!, store.symbol)}. Add ${formatPaise(totals.shortfallPaise, store.symbol)} more.`); return; }
-    localStorage.setItem(DETAILS_KEY, JSON.stringify(form));
-
     start(async () => {
-      const res = await prepareOrderAction({
-        customer: form,
-        items: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, expectedPricePaise: l.unitPricePaise })),
-      });
-      if (!res.ok) {
-        setBanner(res.error);
-        if (res.fieldErrors) setErrors(res.fieldErrors);
-        if (res.issues) setIssues(res.issues.map((i) => i.message));
-        if (res.refreshed) {
-          // adopt server prices/quantities; drop unavailable items
-          dispatch({ type: "replace", lines: res.refreshed.map((r) => ({ productId: r.productId, name: r.name, unitLabel: r.unitLabel, unitPricePaise: r.unitPricePaise, imageUrl: r.imageUrl, quantity: r.quantity })) });
-        }
+      const res = await placeOrderAction(payload);
+      if (res.ok) {
+        dispatch({ type: "clear" });
+        router.push(`/orders/${res.orderNumber}?new=1`);
         return;
       }
-      // Keep the cart + a recoverable summary until the customer confirms they sent it.
-      const p: Pending = { url: res.whatsappUrl, total: res.totalPaise, items: res.items, at: Date.now() };
-      localStorage.setItem(PENDING_KEY, JSON.stringify(p));
-      setPending(p);
-      window.location.href = res.whatsappUrl;
+      setBanner(res.error);
+      if (res.fieldErrors) setErrors(res.fieldErrors);
+      if (res.issues) setIssues(res.issues.map((i) => i.message));
+      if (res.refreshed) dispatch({ type: "replace", lines: res.refreshed });
+      if (res.needLogin) router.refresh();
     });
   }
 
-  function finish() {
-    localStorage.removeItem(PENDING_KEY);
-    dispatch({ type: "clear" });
-    setPending(null);
-  }
-  function dismissPending() { localStorage.removeItem(PENDING_KEY); setPending(null); }
-
-  const err = (k: string) => errors[k];
-  const field = (k: keyof typeof EMPTY, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <div>
-      <label className="label" htmlFor={k}>{label}</label>
-      <input id={k} className="input" value={form[k]} onChange={set(k)} aria-invalid={!!err(k)} aria-describedby={err(k) ? `${k}-err` : undefined} {...props} />
-      {err(k) && <p id={`${k}-err`} className="mt-1 text-xs font-medium text-brand-dark">{err(k)}</p>}
-    </div>
-  );
+  const Err = ({ k }: { k: string }) => (errors[k] ? <p className="mt-1 text-xs font-medium text-brand-dark">{errors[k]}</p> : null);
 
   return (
     <div className="mx-auto max-w-2xl px-3 pb-10">
@@ -91,39 +66,22 @@ export function CheckoutClient({ store }: { store: Store }) {
         <h1 className="text-lg font-bold">Your cart</h1>
       </header>
 
-      {pending && (
-        <section className="card mt-3 border-ok p-4" role="status">
-          <h2 className="font-bold text-ok">Did you press Send in WhatsApp?</h2>
-          <p className="mt-1 text-sm text-muted">Your order of {pending.items} item(s), {formatPaise(pending.total, store.symbol)}, is only placed once you send the message in WhatsApp. {store.name} will confirm availability with you.</p>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <button className="btn btn-primary" onClick={finish}>Yes, I sent it — clear my cart</button>
-            <a className="btn btn-outline" href={pending.url} target="_blank" rel="noopener noreferrer">Open WhatsApp again</a>
-            <button className="btn btn-outline" onClick={dismissPending}>Not yet, keep editing</button>
-          </div>
-        </section>
-      )}
-
-      {!ready ? (
-        <div className="skeleton mt-3 h-40 rounded-2xl" />
-      ) : lines.length === 0 ? (
-        <div className="card mt-6 p-8 text-center">
-          <p className="font-semibold">Your cart is empty</p>
-          <Link href="/" className="btn btn-primary mt-4">Start shopping</Link>
-        </div>
+      {!ready ? <div className="skeleton mt-3 h-40 rounded-2xl" /> : lines.length === 0 ? (
+        <div className="card mt-6 p-8 text-center"><p className="font-semibold">Your cart is empty</p><Link href="/" className="btn btn-primary mt-4">Start shopping</Link></div>
       ) : (
-        <form onSubmit={submit} noValidate>
+        <>
           <ul className="card mt-3 divide-y divide-line">
             {lines.map((l) => (
               <li key={l.productId} className="flex gap-3 p-3">
                 <ProductImage src={l.imageUrl} alt={l.name} className="h-16 w-16 shrink-0 rounded-lg" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{l.name}</p>
+                  <Link href={`/product/${l.productId}`} className="block truncate text-sm font-semibold">{l.name}</Link>
                   <p className="text-xs text-muted">{l.unitLabel} · {formatPaise(l.unitPricePaise, store.symbol)} each</p>
                   <div className="mt-2 flex items-center justify-between">
-                    <div className="flex h-10 items-center rounded-lg border border-line" role="group" aria-label={`Quantity of ${l.name}`}>
-                      <button type="button" className="h-10 w-10 text-xl font-bold text-brand" aria-label={`Decrease ${l.name}`} onClick={() => dispatch({ type: "set", productId: l.productId, quantity: l.quantity - 1 })}>−</button>
-                      <span className="min-w-8 text-center font-bold">{l.quantity}</span>
-                      <button type="button" className="h-10 w-10 text-xl font-bold text-brand" aria-label={`Increase ${l.name}`} onClick={() => dispatch({ type: "set", productId: l.productId, quantity: l.quantity + 1 })}>+</button>
+                    <div className="flex h-9 items-center rounded-lg bg-brand text-white" role="group" aria-label={`Quantity of ${l.name}`}>
+                      <button type="button" className="h-9 w-10 text-xl font-bold" aria-label={`Decrease ${l.name}`} onClick={() => dispatch({ type: "set", productId: l.productId, quantity: l.quantity - 1 })}>−</button>
+                      <span className="min-w-6 text-center font-bold">{l.quantity}</span>
+                      <button type="button" className="h-9 w-10 text-xl font-bold" aria-label={`Increase ${l.name}`} onClick={() => dispatch({ type: "set", productId: l.productId, quantity: l.quantity + 1 })}>+</button>
                     </div>
                     <span className="font-bold">{formatPaise(lineTotal(l), store.symbol)}</span>
                   </div>
@@ -137,40 +95,69 @@ export function CheckoutClient({ store }: { store: Store }) {
             <div className="flex justify-between"><dt>Total items</dt><dd className="font-semibold">{totals.items}</dd></div>
             <div className="flex justify-between"><dt>Subtotal</dt><dd className="font-semibold">{formatPaise(totals.subtotalPaise, store.symbol)}</dd></div>
             {totals.deliveryPaise > 0 && <div className="flex justify-between"><dt>Delivery charge</dt><dd className="font-semibold">{formatPaise(totals.deliveryPaise, store.symbol)}</dd></div>}
-            <div className="flex justify-between border-t border-line pt-2 text-base"><dt className="font-bold">Order total</dt><dd className="font-extrabold text-brand-dark">{formatPaise(totals.totalPaise, store.symbol)}</dd></div>
+            <div className="flex justify-between border-t border-line pt-2 text-base"><dt className="font-bold">To pay</dt><dd className="font-extrabold text-brand-dark">{formatPaise(totals.totalPaise, store.symbol)}</dd></div>
+            <p className="text-xs text-muted">No online payment is needed on this website.</p>
             {totals.belowMinimum && <p className="pt-1 text-xs font-medium text-brand-dark">Minimum order is {formatPaise(store.minimumOrderPaise!, store.symbol)} — add {formatPaise(totals.shortfallPaise, store.symbol)} more.</p>}
           </dl>
 
-          <fieldset className="card mt-3 space-y-3 p-4">
-            <legend className="sr-only">Delivery details</legend>
-            <h2 className="font-bold">Delivery details</h2>
-            {field("name", "Full name", { autoComplete: "name" })}
-            {field("phone", "Mobile number", { type: "tel", inputMode: "numeric", autoComplete: "tel", placeholder: "10-digit number", maxLength: 15 })}
-            {field("house", "House name / number", { autoComplete: "address-line1" })}
-            {field("street", "Street / locality", { autoComplete: "address-line2" })}
-            {field("landmark", "Landmark (optional)")}
-            <div>
-              <label className="label" htmlFor="instructions">Delivery instructions (optional)</label>
-              <textarea id="instructions" className="input" rows={2} value={form.instructions} onChange={set("instructions")} maxLength={300} />
-            </div>
-            {store.deliveryInstructions && <p className="text-xs text-muted">{store.deliveryInstructions}</p>}
-          </fieldset>
+          {!customer ? (
+            <section className="card mt-3 p-4">
+              <h2 className="font-bold">Log in to place your order</h2>
+              <p className="mb-3 text-sm text-muted">Just your mobile number — no password. Your cart is kept.</p>
+              <CustomerLoginForm next="/checkout" compact />
+            </section>
+          ) : (
+            <form onSubmit={place} noValidate className="mt-3 space-y-3">
+              <section className="card space-y-3 p-4">
+                <h2 className="font-bold">Delivery details</h2>
+                <p className="text-sm text-muted">Mobile: <strong>+91 {customer.phone}</strong></p>
+                <div>
+                  <label className="label" htmlFor="name">Your name</label>
+                  <input id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" aria-invalid={!!errors.name} />
+                  <Err k="name" />
+                </div>
+                {addresses.length > 0 && (
+                  <fieldset className="space-y-2">
+                    <legend className="label">Deliver to</legend>
+                    {addresses.map((a) => (
+                      <label key={a.id} className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${addrId === a.id ? "border-brand bg-brand-soft" : "border-line"}`}>
+                        <input type="radio" name="addr" className="mt-1 accent-[#D71920]" checked={addrId === a.id} onChange={() => setAddrId(a.id)} />
+                        <span><strong>{a.label}</strong><br />{a.house}, {a.street}{a.landmark ? ` (near ${a.landmark})` : ""}</span>
+                      </label>
+                    ))}
+                    <label className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm font-semibold ${addrId === "new" ? "border-brand bg-brand-soft" : "border-line"}`}>
+                      <input type="radio" name="addr" className="accent-[#D71920]" checked={addrId === "new"} onChange={() => setAddrId("new")} /> + Add a new address
+                    </label>
+                  </fieldset>
+                )}
+                {addrId === "new" && (
+                  <div className="space-y-3">
+                    <div className="flex gap-2" role="group" aria-label="Address type">
+                      {(["Home", "Work", "Other"] as const).map((l) => <button key={l} type="button" aria-pressed={addr.label === l} onClick={() => setAddr({ ...addr, label: l })} className={`rounded-full border px-4 py-2 text-sm font-semibold ${addr.label === l ? "border-brand bg-brand text-white" : "border-line"}`}>{l}</button>)}
+                    </div>
+                    <div><label className="label" htmlFor="house">House name / number</label><input id="house" className="input" value={addr.house} onChange={(e) => setAddr({ ...addr, house: e.target.value })} autoComplete="address-line1" aria-invalid={!!errors.house} /><Err k="house" /></div>
+                    <div><label className="label" htmlFor="street">Street / locality</label><input id="street" className="input" value={addr.street} onChange={(e) => setAddr({ ...addr, street: e.target.value })} autoComplete="address-line2" aria-invalid={!!errors.street} /><Err k="street" /></div>
+                    <div><label className="label" htmlFor="landmark">Landmark (optional)</label><input id="landmark" className="input" value={addr.landmark} onChange={(e) => setAddr({ ...addr, landmark: e.target.value })} /></div>
+                  </div>
+                )}
+                <div>
+                  <label className="label" htmlFor="instructions">Delivery instructions (optional)</label>
+                  <textarea id="instructions" className="input" rows={2} maxLength={300} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
+                </div>
+                {store.deliveryInstructions && <p className="text-xs text-muted">{store.deliveryInstructions}</p>}
+              </section>
 
-          {banner && (
-            <div role="alert" className="mt-3 rounded-xl border border-[#f3b9bc] bg-brand-soft p-3 text-sm text-brand-dark">
-              <p className="font-semibold">{banner}</p>
-              {issues.length > 0 && <ul className="mt-1 list-disc pl-5">{issues.map((m) => <li key={m}>{m}</li>)}</ul>}
-            </div>
+              {banner && (
+                <div role="alert" className="rounded-xl border border-[#f3b9bc] bg-brand-soft p-3 text-sm text-brand-dark">
+                  <p className="font-semibold">{banner}</p>
+                  {issues.length > 0 && <ul className="mt-1 list-disc pl-5">{issues.map((m) => <li key={m}>{m}</li>)}</ul>}
+                </div>
+              )}
+              <button type="submit" className="btn btn-primary h-14 w-full text-base" disabled={busy}>{busy ? "Placing your order…" : `Place order · ${formatPaise(totals.totalPaise, store.symbol)}`}</button>
+              <Link href="/" className="btn btn-outline w-full">Continue Shopping</Link>
+            </form>
           )}
-
-          <div className="mt-4 flex flex-col gap-2">
-            <button type="submit" className="btn btn-primary h-14 text-base" disabled={busy}>
-              {busy ? "Preparing your order…" : "Order on WhatsApp"}
-            </button>
-            <p className="text-center text-xs text-muted">WhatsApp will open with your order filled in. <strong>Please press Send</strong> there to place it — the shop only gets your order after you send the message.</p>
-            <Link href="/" className="btn btn-outline">Continue Shopping</Link>
-          </div>
-        </form>
+        </>
       )}
     </div>
   );

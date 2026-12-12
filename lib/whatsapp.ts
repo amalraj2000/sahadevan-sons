@@ -1,5 +1,5 @@
 import { formatPaise } from "./money";
-import type { Customer } from "./checkout";
+export type Customer = { name: string; phone: string; house: string; street: string; landmark?: string | null; instructions?: string | null };
 
 export type OrderLine = { name: string; unitLabel: string; unitPricePaise: number; quantity: number };
 
@@ -19,12 +19,13 @@ export function buildOrderMessage(opts: {
   deliveryPaise?: number;
   totalPaise: number;
   symbol?: string;
+  orderNumber?: string;
 }): string {
   const { storeName, customer: c, lines, symbol = "₹" } = opts;
   const items = lines.reduce((n, l) => n + l.quantity, 0);
   const address = [c.house, c.street].filter(Boolean).join(", ");
   const out: string[] = [
-    `NEW ORDER - ${storeName.toUpperCase()}`,
+    `NEW ORDER - ${storeName.toUpperCase()}${opts.orderNumber ? ` (#${opts.orderNumber})` : ""}`,
     "",
     "Customer Details",
     `Name: ${c.name}`,

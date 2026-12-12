@@ -80,6 +80,60 @@ export const MIGRATIONS: { id: string; statements: string[] }[] = [
       )`,
     ],
   },
+  {
+    id: "002_customers_orders",
+    statements: [
+      `CREATE TABLE customers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        phone TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        last_login_at TEXT
+      )`,
+      `CREATE TABLE addresses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+        label TEXT NOT NULL DEFAULT 'Home',
+        house TEXT NOT NULL,
+        street TEXT NOT NULL,
+        landmark TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      )`,
+      `CREATE INDEX idx_addresses_customer ON addresses(customer_id)`,
+      `CREATE TABLE orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_number TEXT NOT NULL UNIQUE,
+        customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT NOT NULL,
+        address_house TEXT NOT NULL,
+        address_street TEXT NOT NULL,
+        address_landmark TEXT,
+        instructions TEXT,
+        subtotal_paise INTEGER NOT NULL,
+        delivery_paise INTEGER NOT NULL DEFAULT 0,
+        total_paise INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','confirmed','packed','out_for_delivery','delivered','cancelled')),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      )`,
+      `CREATE INDEX idx_orders_customer ON orders(customer_id)`,
+      `CREATE INDEX idx_orders_status_created ON orders(status, created_at)`,
+      `CREATE TABLE order_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+        name TEXT NOT NULL,
+        unit_label TEXT NOT NULL DEFAULT '',
+        unit_price_paise INTEGER NOT NULL,
+        quantity INTEGER NOT NULL CHECK (quantity > 0),
+        line_total_paise INTEGER NOT NULL,
+        image_url TEXT
+      )`,
+      `CREATE INDEX idx_order_items_order ON order_items(order_id)`,
+    ],
+  },
 ];
 
 export async function runMigrations(c: Client): Promise<string[]> {

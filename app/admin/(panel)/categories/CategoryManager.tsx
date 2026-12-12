@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { Fragment, useActionState, useState } from "react";
 import { saveCategoryAction, toggleCategoryAction, deleteCategoryAction } from "../../actions";
 import { Check, Field, Message, Submit } from "@/components/admin/ui";
 import { ImageField } from "@/components/admin/ImageField";
@@ -28,38 +28,36 @@ function CategoryForm({ cat, onDone }: { cat?: Category; onDone?: () => void }) 
   );
 }
 
-function DeleteCategory({ cat, others }: { cat: Category; others: Category[] }) {
-  const [open, setOpen] = useState(false);
+function DeletePanel({ cat, others, onClose }: { cat: Category; others: Category[]; onClose: () => void }) {
   const [target, setTarget] = useState<number | "">("");
   const [err, setErr] = useState<string | null>(null);
   const count = cat.productCount ?? 0;
-  if (!open) return <button className="btn btn-danger min-h-9 px-3 text-xs" onClick={() => setOpen(true)}>Delete</button>;
   return (
-    <div className="mt-2 w-full space-y-2 rounded-lg border border-[#f3b9bc] bg-brand-soft p-3 text-sm">
+    <div className="space-y-2 rounded-lg border border-[#f3b9bc] bg-brand-soft p-3 text-sm">
       <p className="font-semibold">Delete “{cat.name}”?</p>
       {count > 0 ? (
         <>
           <p>{count} product(s) are in this category. Move them to:</p>
-          <select className="input" value={target} onChange={(e) => setTarget(Number(e.target.value) || "")} aria-label="Move products to">
+          <select className="input max-w-sm" value={target} onChange={(e) => setTarget(Number(e.target.value) || "")} aria-label="Move products to">
             <option value="">Choose a category…</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </>
       ) : <p>This cannot be undone.</p>}
       {err && <p role="alert" className="font-medium text-brand-dark">{err}</p>}
       <div className="flex gap-2">
-        <ActionButton className="btn btn-primary min-h-9 px-3 text-xs" action={async () => {
+        <ActionButton className="btn btn-primary btn-sm" action={async () => {
           if (count > 0 && !target) { setErr("Choose where to move the products first."); return; }
           const r = await deleteCategoryAction(cat.id, target || null);
           if (r.error) setErr(r.error);
         }}>Yes, delete</ActionButton>
-        <button className="btn btn-outline min-h-9 px-3 text-xs" onClick={() => { setOpen(false); setErr(null); }}>Cancel</button>
+        <button className="btn btn-outline btn-sm" onClick={onClose}>Cancel</button>
       </div>
     </div>
   );
 }
 
 export function CategoryManager({ categories }: { categories: Category[] }) {
-  const [editing, setEditing] = useState<number | null>(null);
+  const [panel, setPanel] = useState<{ id: number; mode: "edit" | "delete" } | null>(null);
   return (
     <div className="space-y-3">
       <h1 className="text-xl font-bold">Categories</h1>
@@ -67,24 +65,30 @@ export function CategoryManager({ categories }: { categories: Category[] }) {
         <summary className="cursor-pointer font-bold">+ Add category</summary>
         <div className="mt-3"><CategoryForm /></div>
       </details>
-      <ul className="space-y-2">
-        {categories.map((c) => (
-          <li key={c.id} className="card p-3">
-            {editing === c.id ? <CategoryForm cat={c} onDone={() => setEditing(null)} /> : (
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{c.name} <span className="text-xs font-normal text-muted">#{c.displayOrder} · {c.productCount} product(s)</span></p>
-                  {c.description && <p className="truncate text-xs text-muted">{c.description}</p>}
-                </div>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${c.isActive ? "bg-green-50 text-ok" : "bg-gray-100 text-muted"}`}>{c.isActive ? "Active" : "Inactive"}</span>
-                <ActionButton className="btn btn-outline min-h-9 px-3 text-xs" action={() => toggleCategoryAction(c.id, !c.isActive)}>{c.isActive ? "Deactivate" : "Activate"}</ActionButton>
-                <button className="btn btn-outline min-h-9 px-3 text-xs" onClick={() => setEditing(c.id)}>Edit</button>
-                <DeleteCategory cat={c} others={categories.filter((o) => o.id !== c.id)} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="tbl-wrap"><table className="tbl">
+        <thead><tr><th className="num">Order</th><th>Name</th><th>Description</th><th className="num">Products</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          {categories.length === 0 && <tr><td colSpan={6} className="text-center text-muted">No categories yet.</td></tr>}
+          {categories.map((c) => (
+            <Fragment key={c.id}>
+              <tr>
+                <td className="num">{c.displayOrder}</td><td className="font-semibold">{c.name}</td><td className="max-w-64 truncate text-muted">{c.description}</td><td className="num">{c.productCount}</td>
+                <td><span className={`pill ${c.isActive ? "pill-ok" : "pill-off"}`}>{c.isActive ? "Active" : "Inactive"}</span></td>
+                <td><div className="flex flex-wrap gap-1">
+                  <ActionButton className="btn btn-outline btn-sm" action={() => toggleCategoryAction(c.id, !c.isActive)}>{c.isActive ? "Deactivate" : "Activate"}</ActionButton>
+                  <button className="btn btn-outline btn-sm" onClick={() => setPanel({ id: c.id, mode: "edit" })}>Edit</button>
+                  <button className="btn btn-danger btn-sm" onClick={() => setPanel({ id: c.id, mode: "delete" })}>Delete</button>
+                </div></td>
+              </tr>
+              {panel?.id === c.id && (
+                <tr><td colSpan={6} className="bg-surface">
+                  {panel.mode === "edit" ? <CategoryForm cat={c} onDone={() => setPanel(null)} /> : <DeletePanel cat={c} others={categories.filter((o) => o.id !== c.id)} onClose={() => setPanel(null)} />}
+                </td></tr>
+              )}
+            </Fragment>
+          ))}
+        </tbody>
+      </table></div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { catalog } from "@/lib/products";
 import { formatPaise } from "@/lib/money";
 import { ProductRowActions } from "./RowActions";
+import { ProductImage } from "@/components/ProductImage";
 import type { ProductFilter } from "@/lib/products/types";
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; status?: string; saved?: string }> }) {
@@ -24,27 +25,27 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <select name="status" defaultValue={sp.status ?? "all"} className="input" aria-label="Status"><option value="all">All</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="out">Out of stock</option></select>
         <button className="btn btn-outline sm:col-span-4">Filter</button>
       </form>
-      {products.length === 0 ? <p className="card p-6 text-center text-sm text-muted">No products found.</p> : (
-        <ul className="space-y-2">
-          {products.map((p) => (
-            <li key={p.id} className="card p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <Link href={`/admin/products/${p.id}/edit`} className="block truncate font-semibold hover:underline">{p.name} <span className="font-normal text-muted">{p.unitLabel}</span></Link>
-                  <p className="text-xs text-muted">{p.categoryName}{p.stockQuantity != null && ` · stock ${p.stockQuantity}`}{p.isSample && " · SAMPLE"}</p>
-                  <p className="text-xs text-muted">Created {new Date(p.createdAt).toLocaleDateString("en-IN")} · Updated {new Date(p.updatedAt).toLocaleString("en-IN")}</p>
-                </div>
-                <p className="shrink-0 font-bold">{formatPaise(p.pricePaise)}</p>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                <span className={`rounded-full px-2 py-0.5 font-semibold ${p.isActive ? "bg-green-50 text-ok" : "bg-gray-100 text-muted"}`}>{p.isActive ? "Active" : "Inactive"}</span>
-                <span className={`rounded-full px-2 py-0.5 font-semibold ${p.isAvailable && p.stockQuantity !== 0 ? "bg-green-50 text-ok" : "bg-brand-soft text-brand-dark"}`}>{p.isAvailable && p.stockQuantity !== 0 ? "In stock" : "Out of stock"}</span>
-                <ProductRowActions id={p.id} name={p.name} isActive={p.isActive} isAvailable={p.isAvailable} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="tbl-wrap"><table className="tbl">
+        <thead><tr><th></th><th>Product</th><th>Category</th><th className="num">Price</th><th className="num">Stock</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead>
+        <tbody>
+          {products.length === 0 && <tr><td colSpan={8} className="text-center text-muted">No products found.</td></tr>}
+          {products.map((p) => {
+            const inStock = p.isAvailable && p.stockQuantity !== 0;
+            return (
+              <tr key={p.id}>
+                <td><ProductImage src={p.imageUrl} alt="" className="h-10 w-10 rounded-lg" /></td>
+                <td><Link href={`/admin/products/${p.id}/edit`} className="font-semibold hover:underline">{p.name}</Link><br /><span className="text-xs text-muted">{p.unitLabel}{p.isSample && " · SAMPLE"}</span></td>
+                <td>{p.categoryName}</td>
+                <td className="num font-semibold">{formatPaise(p.pricePaise)}</td>
+                <td className="num">{p.stockQuantity ?? "—"}</td>
+                <td className="space-x-1"><span className={`pill ${p.isActive ? "pill-ok" : "pill-off"}`}>{p.isActive ? "Active" : "Inactive"}</span><span className={`pill ${inStock ? "pill-ok" : "pill-bad"}`}>{inStock ? "In stock" : "Out of stock"}</span></td>
+                <td className="text-xs text-muted">{new Date(p.updatedAt).toLocaleString("en-IN")}<br />Created {new Date(p.createdAt).toLocaleDateString("en-IN")}</td>
+                <td><ProductRowActions id={p.id} name={p.name} isActive={p.isActive} isAvailable={p.isAvailable} /></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table></div>
     </div>
   );
 }
